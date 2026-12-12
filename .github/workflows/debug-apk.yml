@@ -13,10 +13,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Apply download menu, settings and legacy permission
+      - name: Apply download menu, settings, covers and avatar feedback
         run: |
           git apply ci/download-ui.patch
           git apply ci/download-cover.patch
+          git apply ci/avatar-feedback.patch
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

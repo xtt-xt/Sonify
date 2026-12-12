@@ -1,0 +1,269 @@
+diff --git a/app/src/main/java/yos/music/player/download/DownloadUi.kt b/app/src/main/java/yos/music/player/download/DownloadUi.kt
+index d6415ea..dfa65b3 100644
+--- a/app/src/main/java/yos/music/player/download/DownloadUi.kt
++++ b/app/src/main/java/yos/music/player/download/DownloadUi.kt
+@@ -13,3 +13,11 @@ import androidx.compose.runtime.*
+ import androidx.compose.ui.platform.LocalContext
+-import yos.music.player.code.qualityLabelResOf
++import androidx.compose.foundation.layout.size
++import androidx.compose.material3.Icon
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.res.painterResource
++import androidx.compose.ui.unit.dp
++import yos.music.player.R
++import yos.music.player.ui.widgets.mochi.LocalMochiToast
++import yos.music.player.ui.widgets.mochi.MochiToastState
+ import yos.music.player.code.utils.lrc.resolveSyncedLyrics
+@@ -26,13 +34,37 @@ import java.util.Locale
+ 
+-private val Context.options get() = getSharedPreferences("song_downloads", Context.MODE_PRIVATE)
+-private fun folderName(tree: String?) = tree?.let { DocumentsContract.getTreeDocumentId(Uri.parse(it)) } ?: "Music/Sonify"
+-internal fun Context.notifyDownload(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
++internal val Context.options get() = getSharedPreferences("song_downloads", Context.MODE_PRIVATE)
++internal fun folderName(tree: String?, fallback: String = "Music/Sonify") =
++    tree?.let { DocumentsContract.getTreeDocumentId(Uri.parse(it)) } ?: fallback
++
++internal class DownloadFeedback(private val app: Context, private val host: MochiToastState?) {
++    fun start(name: String) = show("开始下载", name, R.drawable.ic_save_apple, Color(0xFF7357FF))
++    fun done(name: String) = show("下载完成", name, R.drawable.ic_checkmark_circle, Color(0xFF28B463))
++    fun error(reason: String) = show("下载失败", reason, R.drawable.ic_xmark_bold_circle_fill, Color(0xFFFF453A))
++    fun info(title: String, detail: String? = null) = show(title, detail, R.drawable.ic_save_apple, Color(0xFF7357FF))
++
++    private fun show(title: String, detail: String?, drawable: Int, color: Color) {
++        if (host == null) {
++            Toast.makeText(app, listOfNotNull(title, detail).joinToString("："), Toast.LENGTH_SHORT).show()
++            return
++        }
++        host.show(title = title, subtitle = detail, icon = { _ ->
++            Icon(painterResource(drawable), contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
++        })
++    }
++}
+ 
+ @Composable
+-internal fun DownloadSettings() {
++internal fun rememberDownloadFeedback(): DownloadFeedback {
++    val app = LocalContext.current.applicationContext
++    val host = LocalMochiToast.current
++    return remember(app, host) { DownloadFeedback(app, host) }
++}
++
++@Composable
++private fun DirectoryPicker(key: String, otherKey: String, defaultPath: String) {
+     val context = LocalContext.current
++    val feedback = rememberDownloadFeedback()
+     val resolver = context.contentResolver
+     val prefs = context.options
+-    var tree by remember { mutableStateOf(prefs.getString("tree", null)) }
+-    var translate by remember { mutableStateOf(prefs.getBoolean("translate", true)) }
++    var tree by remember { mutableStateOf(prefs.getString(key, null)) }
+     val flags = Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+@@ -41,5 +73,8 @@ internal fun DownloadSettings() {
+         if (old == next) return
+-        prefs.edit().putString("tree", next).apply()
++        prefs.edit().putString(key, next).apply()
+         tree = next
+-        if (old != null) runCatching { resolver.releasePersistableUriPermission(Uri.parse(old), flags) }
++        // Both pickers may point to the same persisted URI grant.
++        if (old != null && old != prefs.getString(otherKey, null)) {
++            runCatching { resolver.releasePersistableUriPermission(Uri.parse(old), flags) }
++        }
+     }
+@@ -50,12 +85,19 @@ internal fun DownloadSettings() {
+         } catch (_: SecurityException) {
+-            context.notifyDownload("无法保留写入权限，请选择其他文件夹")
++            feedback.info("无法保留写入权限", "请选择其他文件夹")
+         }
+     }
++    LabelItem(title = "下载位置", desc = folderName(tree, defaultPath), onClick = { picker.launch(tree?.let(Uri::parse)) })
++    if (tree != null) {
++        Divider()
++        LabelItem(title = "恢复默认目录", desc = defaultPath, onClick = { changeTree(null) })
++    }
++}
++
++@Composable
++internal fun DownloadSettings() {
++    val prefs = LocalContext.current.options
++    var translate by remember { mutableStateOf(prefs.getBoolean("translate", true)) }
+     ListHeader("歌曲下载")
+     RoundColumn {
+-        LabelItem(title = "下载位置", desc = folderName(tree), onClick = { picker.launch(tree?.let(Uri::parse)) })
+-        if (tree != null) {
+-            Divider()
+-            LabelItem(title = "恢复默认目录", desc = "Music/Sonify", onClick = { changeTree(null) })
+-        }
++        DirectoryPicker("tree", AVATAR_TREE, "Music/Sonify")
+         Divider()
+@@ -67,2 +109,7 @@ internal fun DownloadSettings() {
+     GroupSpacer()
++    ListHeader("歌手头像下载")
++    RoundColumn {
++        DirectoryPicker(AVATAR_TREE, "tree", AVATAR_PATH)
++    }
++    GroupSpacer()
+ }
+@@ -70,3 +117,3 @@ internal fun DownloadSettings() {
+ internal data class SongRequest(val hash: String, val title: String, val artist: String?, val album: String?,
+-    val duration: Long, val tier: String, val tree: String?, val lyrics: String, val bilingual: Boolean, val artwork: Uri?)
++    val duration: Long, val tier: String, val tree: String?, val lyrics: String, val artwork: Uri?)
+ 
+@@ -77,3 +124,2 @@ private fun snapshot(context: Context, song: YosMediaItem): SongRequest? {
+     val vm = MediaViewModelObject
+-    var bilingual = false
+     val lyrics = buildString {
+@@ -90,3 +136,2 @@ private fun snapshot(context: Context, song: YosMediaItem): SongRequest? {
+                 appendLine(stamp + tr)
+-                bilingual = true
+             }
+@@ -95,3 +140,3 @@ private fun snapshot(context: Context, song: YosMediaItem): SongRequest? {
+     return SongRequest(hash, song.title ?: hash, song.artists, song.album, song.duration, tier,
+-        context.options.getString("tree", null), lyrics, bilingual, song.thumb)
++        context.options.getString("tree", null), lyrics, song.thumb)
+ }
+@@ -101,2 +146,3 @@ internal fun rememberSongDownload(): (YosMediaItem) -> Unit {
+     val context = LocalContext.current
++    val feedback = rememberDownloadFeedback()
+     var dialog by remember { mutableStateOf<SongRequest?>(null) }
+@@ -106,13 +152,7 @@ internal fun rememberSongDownload(): (YosMediaItem) -> Unit {
+         awaiting = null
+-        if (granted && pending != null) SongDownloads.start(context, pending)
+-        else context.notifyDownload("未能保存，请重试或在数据与储存中选择授权目录")
++        if (granted && pending != null) SongDownloads.start(context, pending, feedback)
++        else feedback.error("请在数据与储存中选择授权目录")
+     }
+     dialog?.let { request ->
+-        val quality = context.getString(qualityLabelResOf(request.tier))
+-        val words = when {
+-            request.lyrics.isBlank() -> "暂无歌词，将仅保存音频"
+-            request.bilingual -> "内嵌原文与译文"
+-            else -> "仅内嵌原文"
+-        }
+-        SonifyDialog(title = "是否下载“${request.title}”？", message = "$quality · $words\n${folderName(request.tree)}",
++        SonifyDialog(title = "是否下载“${request.title}”？",
+             dismissOnBackPress = true, onDismissRequest = { dialog = null }, negativeContent = "取消", positiveContent = "下载",
+@@ -125,3 +165,3 @@ internal fun rememberSongDownload(): (YosMediaItem) -> Unit {
+                     permission.launch(write)
+-                } else SongDownloads.start(context, request)
++                } else SongDownloads.start(context, request, feedback)
+             })
+@@ -130,3 +170,3 @@ internal fun rememberSongDownload(): (YosMediaItem) -> Unit {
+         dialog = snapshot(context, song)
+-        if (dialog == null) context.notifyDownload("当前播放音质还未确定，请稍后重试")
++        if (dialog == null) feedback.info("音质尚未确定", "请稍后重试")
+     }
+diff --git a/app/src/main/java/yos/music/player/download/SongDownloads.kt b/app/src/main/java/yos/music/player/download/SongDownloads.kt
+index 4d75916..307c8ae 100644
+--- a/app/src/main/java/yos/music/player/download/SongDownloads.kt
++++ b/app/src/main/java/yos/music/player/download/SongDownloads.kt
+@@ -32,3 +32,3 @@ import yos.music.player.data.repositories.KugouRepository
+ internal object SongDownloads {
+-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
++    internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+     private val active = mutableSetOf<String>() // Main only
+@@ -38,6 +38,6 @@ internal object SongDownloads {
+ 
+-    fun start(context: Context, request: SongRequest) {
++    fun start(context: Context, request: SongRequest, feedback: DownloadFeedback) {
+         val app = context.applicationContext
+-        if (!active.add(request.hash)) return app.notifyDownload("这首歌正在下载")
+-        app.notifyDownload("开始下载：${request.title}")
++        if (!active.add(request.hash)) return feedback.info("正在下载", request.title)
++        feedback.start(request.title)
+         scope.launch {
+@@ -45,12 +45,12 @@ internal object SongDownloads {
+                 val covered = slots.withPermit { withContext(Dispatchers.IO) { download(app, request) } }
+-                val note = if (covered) "" else "（未能嵌入封面）"
+-                app.notifyDownload("已下载：${request.title}$note")
++                if (covered) feedback.done(request.title)
++                else feedback.info("下载完成，未嵌入封面", request.title)
+             } catch (e: Failure) {
+-                app.notifyDownload(e.reason)
++                feedback.error(e.reason)
+             } catch (_: SecurityException) {
+-                app.notifyDownload("没有写入权限，请在数据与储存中重新选择下载位置")
++                feedback.error("请重新选择歌曲下载位置")
+             } catch (e: CancellationException) {
+-                if (isActive) app.notifyDownload("下载已取消，请重试") else throw e
++                if (isActive) feedback.info("下载已取消", request.title) else throw e
+             } catch (_: Exception) {
+-                app.notifyDownload("下载失败，请检查网络、可用空间和下载目录")
++                feedback.error("请检查网络、可用空间和下载目录")
+             } finally {
+@@ -61,3 +61,3 @@ internal object SongDownloads {
+ 
+-    private suspend fun artwork(context: Context, uri: Uri?): ByteArray? {
++    internal suspend fun artwork(context: Context, uri: Uri?): ByteArray? {
+         if (uri == null) return null
+@@ -140,5 +140,7 @@ internal object SongDownloads {
+     @Suppress("DEPRECATION")
+-    private fun publish(context: Context, temp: File, base: String, ext: String, mime: String, tree: String?) {
++    internal fun publish(context: Context, temp: File, base: String, ext: String, mime: String, tree: String?) {
+         val resolver = context.contentResolver
+         val name = "$base.$ext"
++        val image = mime.startsWith("image/")
++        val directory = if (image) Environment.DIRECTORY_DOWNLOADS else Environment.DIRECTORY_MUSIC
+         val created: Uri? = if (tree != null) {
+@@ -148,6 +150,8 @@ internal object SongDownloads {
+         } else if (Build.VERSION.SDK_INT >= 29) {
+-            resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, ContentValues().apply {
++            val collection = if (image) MediaStore.Downloads.EXTERNAL_CONTENT_URI
++                else MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
++            resolver.insert(collection, ContentValues().apply {
+                 put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                 put(MediaStore.MediaColumns.MIME_TYPE, mime)
+-                put(MediaStore.MediaColumns.RELATIVE_PATH, "Music/Sonify/")
++                put(MediaStore.MediaColumns.RELATIVE_PATH, "$directory/Sonify/")
+                 put(MediaStore.MediaColumns.IS_PENDING, 1)
+@@ -155,3 +159,3 @@ internal object SongDownloads {
+         } else {
+-            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "Sonify")
++            val dir = File(Environment.getExternalStoragePublicDirectory(directory), "Sonify")
+             if (!dir.isDirectory && !dir.mkdirs()) throw IOException()
+diff --git a/app/src/main/java/yos/music/player/ui/pages/library/artists/ArtistDetail.kt b/app/src/main/java/yos/music/player/ui/pages/library/artists/ArtistDetail.kt
+index 95e026a..80a11a6 100644
+--- a/app/src/main/java/yos/music/player/ui/pages/library/artists/ArtistDetail.kt
++++ b/app/src/main/java/yos/music/player/ui/pages/library/artists/ArtistDetail.kt
+@@ -298,2 +298,3 @@ fun ArtistDetail(
+     // 回访时命中旧的 400 烘焙图，看着依旧糊且无从察觉。
++    val saveAvatar = yos.music.player.download.rememberAvatarDownload()
+     val avatarUrl = detail.value?.avatarUrl
+@@ -1175,2 +1176,7 @@ fun ArtistDetail(
+                         Modifier.fillMaxWidth().height(heroHeight)
++                            .then(yos.music.player.download.avatarGesture(
++                                detail.value?.name?.ifBlank { artistName } ?: artistName,
++                                detail.value?.avatarUrl?.takeUnless { noUsableAvatar || heroBitmap.value == null },
++                                saveAvatar
++                            ))
+                             .measureProbe(if (isLandscape) "HeroLandscape" else "HeroPortrait")
+diff --git a/app/src/main/java/yos/music/player/ui/pages/library/artists/OnlineArtists.kt b/app/src/main/java/yos/music/player/ui/pages/library/artists/OnlineArtists.kt
+index ed9a462..70bf484 100644
+--- a/app/src/main/java/yos/music/player/ui/pages/library/artists/OnlineArtists.kt
++++ b/app/src/main/java/yos/music/player/ui/pages/library/artists/OnlineArtists.kt
+@@ -86,2 +86,3 @@ import yos.music.player.ui.navigation.popBackStackSafely
+ fun OnlineArtists(navController: NavController) {
++    val saveAvatar = yos.music.player.download.rememberAvatarDownload()
+     val account = KugouAccountState
+@@ -218,3 +219,3 @@ fun OnlineArtists(navController: NavController) {
+                 ) { index, artist ->
+-                    OnlineArtistItem(artist = artist) {
++                    OnlineArtistItem(artist = artist, saveAvatar = saveAvatar) {
+                         navController.navigate(
+@@ -273,2 +274,3 @@ private fun LazyItemScope.OnlineArtistItem(
+     artist: KugouFollowedArtist,
++    saveAvatar: (String, String) -> Unit,
+     onClick: () -> Unit
+@@ -290,3 +292,6 @@ private fun LazyItemScope.OnlineArtistItem(
+                         val imgContext = LocalContext.current
++                    var loaded by remember(artist.avatarUrl) { mutableStateOf(false) }
+                     AsyncImage(
++                        onSuccess = { loaded = true },
++                        onError = { loaded = false },
+                         model = remember(artist.avatarUrl) {
+@@ -307,2 +312,5 @@ private fun LazyItemScope.OnlineArtistItem(
+                             .aspectRatio(1f)
++                            .then(yos.music.player.download.avatarGesture(
++                                artist.name, artist.avatarUrl?.takeIf { loaded }, saveAvatar, onClick
++                            ))
+                             .graphicsLayer {
