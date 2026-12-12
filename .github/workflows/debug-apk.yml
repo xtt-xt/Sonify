@@ -18,6 +18,7 @@ jobs:
           git apply ci/download-ui.patch
           git apply ci/download-cover.patch
           git apply ci/avatar-feedback.patch
+          git apply ci/about.patch
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

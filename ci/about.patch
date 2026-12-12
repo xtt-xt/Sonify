@@ -1,0 +1,97 @@
+diff --git a/app/src/main/java/yos/music/player/ui/pages/settings/others/About.kt b/app/src/main/java/yos/music/player/ui/pages/settings/others/About.kt
+index d69f29f..92b7067 100644
+--- a/app/src/main/java/yos/music/player/ui/pages/settings/others/About.kt
++++ b/app/src/main/java/yos/music/player/ui/pages/settings/others/About.kt
+@@ -192,2 +192,13 @@ fun About(navController: NavController) {
+                             Divider()
++                            LabelItem(
++                                title = "xtt-xt",
++                                desc = stringResource(id = R.string.settings_others_about_developers_xtt),
++                                leading = { XttAvatar() }
++                            ) {
++                                startWeb(
++                                    url = "https://github.com/xtt-xt",
++                                    context
++                                )
++                            }
++                            Divider()
+                             // 贡献者：头像随机轮播 10 张图（0.3s 一张，交叉淡化 + 描边闪动）。
+diff --git a/app/src/main/java/yos/music/player/ui/pages/settings/others/DeveloperAvatar.kt b/app/src/main/java/yos/music/player/ui/pages/settings/others/DeveloperAvatar.kt
+index 60e34cb..8b47654 100644
+--- a/app/src/main/java/yos/music/player/ui/pages/settings/others/DeveloperAvatar.kt
++++ b/app/src/main/java/yos/music/player/ui/pages/settings/others/DeveloperAvatar.kt
+@@ -100,2 +100,12 @@ fun XiaoZhiAvatar(modifier: Modifier = Modifier) {
+ 
++@Composable
++fun XttAvatar(modifier: Modifier = Modifier) {
++    Image(
++        painter = painterResource(id = R.drawable.avatar_xtt),
++        contentDescription = null,
++        contentScale = ContentScale.Crop,
++        modifier = modifier.avatarFace()
++    )
++}
++
+ /**
+diff --git a/app/src/main/res/values-ja/strings.xml b/app/src/main/res/values-ja/strings.xml
+index cd54730..8e3f686 100644
+--- a/app/src/main/res/values-ja/strings.xml
++++ b/app/src/main/res/values-ja/strings.xml
+@@ -333,3 +333,4 @@
+     <string name="settings_others_about_developers">開発者</string>
+-    <string name="settings_others_about_developers_yos_x">主要な開発者</string>
++    <string name="settings_others_about_developers_yos_x">元の開発者</string>
++    <string name="settings_others_about_developers_xtt">開発者</string>
+     <string name="settings_others_about_developers_contributor">コントリビューター</string>
+diff --git a/app/src/main/res/values-zh-rCN/strings.xml b/app/src/main/res/values-zh-rCN/strings.xml
+index 1764a69..b09a1fd 100644
+--- a/app/src/main/res/values-zh-rCN/strings.xml
++++ b/app/src/main/res/values-zh-rCN/strings.xml
+@@ -419,3 +419,4 @@
+     <string name="settings_others_about_developers">开发者</string>
+-    <string name="settings_others_about_developers_yos_x">主要开发者</string>
++    <string name="settings_others_about_developers_yos_x">原开发者</string>
++    <string name="settings_others_about_developers_xtt">开发者</string>
+     <string name="settings_others_about_developers_contributor">贡献者</string>
+diff --git a/app/src/main/res/values-zh-rTW/strings.xml b/app/src/main/res/values-zh-rTW/strings.xml
+index 0c75a2e..2daee21 100644
+--- a/app/src/main/res/values-zh-rTW/strings.xml
++++ b/app/src/main/res/values-zh-rTW/strings.xml
+@@ -340,3 +340,4 @@
+     <string name="settings_others_about_developers">開發者</string>
+-    <string name="settings_others_about_developers_yos_x">主要開發者</string>
++    <string name="settings_others_about_developers_yos_x">原開發者</string>
++    <string name="settings_others_about_developers_xtt">開發者</string>
+     <string name="settings_others_about_developers_contributor">貢獻者</string>
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index c2922e4..5ba4f76 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -420,3 +420,4 @@
+     <string name="settings_others_about_developers">Developers</string>
+-    <string name="settings_others_about_developers_yos_x">Main Developer</string>
++    <string name="settings_others_about_developers_yos_x">Original Developer</string>
++    <string name="settings_others_about_developers_xtt">Developer</string>
+     <string name="settings_others_about_developers_contributor">Contributor</string>
+diff --git a/app/src/main/res/drawable-nodpi/avatar_xtt.png b/app/src/main/res/drawable-nodpi/avatar_xtt.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..1a248327170d4aaa29f3e384c890e4c23051f144
+GIT binary patch
+literal 768
+zcmeAS@N?(olHy`uVBq!ia0y~yU<5K58911MRQ8&P5FlkA;1lA?Bcmgt<07JB!lPm$
+z<C7zzV&h`+#l_@L&XPYaJ%3nS{-n(LB9ik*C1r|8$R8P&KRPvkWPD0YYJeg=GBzRd
+zmgVdW3`{kiE{-7;x8B}88Ft7)z#))bgk5C$|Nmj;S7(2^^3uhG^GmI@2~+LOD=*ph
+z?3$$F2|-q$*C_+t0RjiU?drVs_V$WhwS^#u0s%9_lh$oz7mxa<K==m^Fcgc|eKdgb
+z7#PX}zyAK6A^*4RF$+YDp}?-$Kl+377YSR}-68wzp`r)M7*{n<;Q1hv+Q9WLC$17A
+zoZ!%KPxuUT0JDXQs0%9-RPBv-4=&&4n8{^O`fxR`7eo+f@m}>?b#+<}`~FYQFlH8l
+z2pb3-s7tGSDC)5LU1l0od&ASJ-c_w%v+Bz|Qae_a-8F=nt5Yv<N#WiiIgdDx-@Cb#
+zuCF`K9iNj7b+?4Xg0FI46_$lLKCxSL^}Yf$0C-p~R5zG)q;zC4tYY}|HtWOB9<kpI
+zs!-bv4uni#GbndnV(zfEj0qM3FZd*a#pj8~$kv1e@Gi3Acv(A980xkM@A*Bn8t%Cr
+z&u9GPcIK733q<??1H;t?6B+MyePWl55_MsVtc5v?;lpEQ;mU-Q+^4wDeYX~0a!Vqz
+zMgZy|Hl`J93tn-4Gc#Dl+{Xo!npr&ol(Im;qE^64>?!NFeGe4w=kMG1-J*N%BZv$r
+z3Rlm&amC!^+rPrYS;7hs;evw<@fWWge7c`~-OlUtd0^h>G1$8F-hvIcn4kg-z(kWC
+ko}Ua%Z(yJRPDO05q@8x<%~yM3b_*ox>FVdQ&MBb@00%(%MF0Q*
+
+literal 0
+HcmV?d00001
+
