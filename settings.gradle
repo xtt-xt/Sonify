@@ -1,4 +1,12 @@
 pluginManagement {
+    resolutionStrategy {
+        eachPlugin {
+            // Resolve the implementation directly if the Compose marker is unavailable.
+            if (requested.id.id == 'org.jetbrains.kotlin.plugin.compose' && requested.version != null) {
+                useModule("org.jetbrains.kotlin:compose-compiler-gradle-plugin:${requested.version}")
+            }
+        }
+    }
     repositories {
         google()
         mavenCentral()
