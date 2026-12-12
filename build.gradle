@@ -20,3 +20,11 @@ plugins {
     id 'org.jetbrains.kotlin.plugin.compose' version '2.4.20' apply false
 }
 
+// Allow the debug app to coexist with the release app on the same device.
+project(':app') { app ->
+    app.pluginManager.withPlugin('com.android.application') {
+        app.android.buildTypes.named('debug') {
+            applicationIdSuffix = '.debug'
+        }
+    }
+}
