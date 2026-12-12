@@ -1,0 +1,39 @@
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 8cb3bf1..4114849 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -15,2 +15,3 @@
+ 
++    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+diff --git a/app/src/main/java/yos/music/player/ui/pages/NowPlaying.kt b/app/src/main/java/yos/music/player/ui/pages/NowPlaying.kt
+index 3dcee84..97e5ed0 100644
+--- a/app/src/main/java/yos/music/player/ui/pages/NowPlaying.kt
++++ b/app/src/main/java/yos/music/player/ui/pages/NowPlaying.kt
+@@ -3915,2 +3915,3 @@ private fun NowPlayingMoreMenu(
+     val currentSong = MediaController.musicPlaying.value
++    val downloadSong = yos.music.player.download.rememberSongDownload()
+     val artistName = currentSong?.artistsName?.trim().orEmpty()
+@@ -4037,2 +4038,13 @@ private fun NowPlayingMoreMenu(
+             }
++            if (currentSong != null && currentSong.kugouHash() != null) {
++                LiquidDropdownRow(
++                    text = "下载歌曲", selected = false, showSelectedIcon = false,
++                    leadingIcon = painterResource(R.drawable.ic_save_apple),
++                    onClick = {
++                        Vibrator.click(context)
++                        onDismiss()
++                        downloadSong(currentSong)
++                    }
++                )
++            }
+             if (showShareLyrics) {
+diff --git a/app/src/main/java/yos/music/player/ui/pages/settings/storage/DataStorage.kt b/app/src/main/java/yos/music/player/ui/pages/settings/storage/DataStorage.kt
+index d5026b3..19f3f34 100644
+--- a/app/src/main/java/yos/music/player/ui/pages/settings/storage/DataStorage.kt
++++ b/app/src/main/java/yos/music/player/ui/pages/settings/storage/DataStorage.kt
+@@ -221,2 +221,4 @@ fun DataStorage(navController: NavController) =
+ 
++                        yos.music.player.download.DownloadSettings()
++
+                         ListHeader(stringResource(id = R.string.settings_storage_cache))
