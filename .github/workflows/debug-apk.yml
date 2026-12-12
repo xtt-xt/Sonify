@@ -14,7 +14,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Apply download menu, settings and legacy permission
-        run: git apply ci/download-ui.patch
+        run: |
+          git apply ci/download-ui.patch
+          git apply ci/download-cover.patch
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -31,6 +33,27 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging app/build/outputs/apk/debug/app-debug.apk > "$RUNNER_TEMP/badging.txt"
           grep -F "package: name='com.sonify.music.debug'" "$RUNNER_TEMP/badging.txt"
           grep -F "application-label:'Sonify Debug'" "$RUNNER_TEMP/badging.txt"
+      - name: Sign verified Debug APK with persistent test certificate
+        env:
+          DEBUG_KEY: ${{ secrets.SONIFY_DEBUG_KEY_B64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$DEBUG_KEY" ]]; then
+            echo '::error::Configure SONIFY_DEBUG_KEY_B64 in Actions secrets before building.'
+            exit 1
+          fi
+          umask 077
+          key=$(mktemp "$RUNNER_TEMP/sonify.XXXXXXXX")
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$DEBUG_KEY" | base64 --decode > "$key"
+          unset DEBUG_KEY
+          signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          "$signer" sign --ks "$key" --ks-type PKCS12 --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$RUNNER_TEMP/signed.apk" "$apk"
+          "$signer" verify --verbose --print-certs "$RUNNER_TEMP/signed.apk" > "$RUNNER_TEMP/signature.txt"
+          grep -Fix 'Signer #1 certificate SHA-256 digest: 315aaa9036f0209f651b262d8d5b19bcfbc3205c5c98c6065d269281da30a8dc' "$RUNNER_TEMP/signature.txt"
+          mv "$RUNNER_TEMP/signed.apk" "$apk"
       - uses: actions/upload-artifact@v4
         with:
           name: Sonify-debug

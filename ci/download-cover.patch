@@ -1,0 +1,79 @@
+diff --git a/app/src/main/java/yos/music/player/download/DownloadUi.kt b/app/src/main/java/yos/music/player/download/DownloadUi.kt
+index 0152329..d6415ea 100644
+--- a/app/src/main/java/yos/music/player/download/DownloadUi.kt
++++ b/app/src/main/java/yos/music/player/download/DownloadUi.kt
+@@ -70,3 +70,3 @@ internal fun DownloadSettings() {
+ internal data class SongRequest(val hash: String, val title: String, val artist: String?, val album: String?,
+-    val duration: Long, val tier: String, val tree: String?, val lyrics: String, val bilingual: Boolean)
++    val duration: Long, val tier: String, val tree: String?, val lyrics: String, val bilingual: Boolean, val artwork: Uri?)
+ 
+@@ -95,3 +95,3 @@ private fun snapshot(context: Context, song: YosMediaItem): SongRequest? {
+     return SongRequest(hash, song.title ?: hash, song.artists, song.album, song.duration, tier,
+-        context.options.getString("tree", null), lyrics, bilingual)
++        context.options.getString("tree", null), lyrics, bilingual, song.thumb)
+ }
+diff --git a/app/src/main/java/yos/music/player/download/SongDownloads.kt b/app/src/main/java/yos/music/player/download/SongDownloads.kt
+index f9b8284..4d75916 100644
+--- a/app/src/main/java/yos/music/player/download/SongDownloads.kt
++++ b/app/src/main/java/yos/music/player/download/SongDownloads.kt
+@@ -13,2 +13,9 @@ import com.kyant.taglib.AudioPropertiesReadStyle
+ import com.kyant.taglib.TagLib
++import com.kyant.taglib.Picture
++import android.graphics.Bitmap
++import androidx.core.graphics.drawable.toBitmap
++import coil.imageLoader
++import coil.request.ImageRequest
++import java.io.ByteArrayOutputStream
++import yos.music.player.ui.widgets.basic.hiresCoverUrl
+ import java.io.File
+@@ -37,4 +44,5 @@ internal object SongDownloads {
+             try {
+-                slots.withPermit { withContext(Dispatchers.IO) { download(app, request) } }
+-                app.notifyDownload("已下载：${request.title}")
++                val covered = slots.withPermit { withContext(Dispatchers.IO) { download(app, request) } }
++                val note = if (covered) "" else "（未能嵌入封面）"
++                app.notifyDownload("已下载：${request.title}$note")
+             } catch (e: Failure) {
+@@ -53,3 +61,24 @@ internal object SongDownloads {
+ 
+-    private suspend fun download(context: Context, song: SongRequest) {
++    private suspend fun artwork(context: Context, uri: Uri?): ByteArray? {
++        if (uri == null) return null
++        return withTimeoutOrNull(15000L) {
++            for (model in listOfNotNull(hiresCoverUrl(uri), uri).distinctBy { it.toString() }) {
++                try {
++                    val request = ImageRequest.Builder(context).data(model).size(1200, 1200)
++                        .allowHardware(false).build()
++                    val result = context.imageLoader.execute(request) as? coil.request.SuccessResult ?: continue
++                    val bytes = ByteArrayOutputStream()
++                    if (result.drawable.toBitmap().compress(Bitmap.CompressFormat.JPEG, 92, bytes))
++                        return@withTimeoutOrNull bytes.toByteArray()
++                } catch (e: CancellationException) {
++                    throw e
++                } catch (_: Exception) {
++                    // Try the original thumbnail if high-resolution artwork is unavailable.
++                }
++            }
++            null
++        }
++    }
++
++    private suspend fun download(context: Context, song: SongRequest): Boolean {
+         val source = KugouRepository.resolvePlayUrl(song.hash, song.tier).getOrElse {
+@@ -77,3 +106,3 @@ internal object SongDownloads {
+             }
+-            ParcelFileDescriptor.open(temp, ParcelFileDescriptor.MODE_READ_WRITE).use { fd ->
++            val covered = ParcelFileDescriptor.open(temp, ParcelFileDescriptor.MODE_READ_WRITE).use { fd ->
+                 fun descriptor(): Int {
+@@ -94,2 +123,7 @@ internal object SongDownloads {
+                 if (!TagLib.savePropertyMap(descriptor(), tags)) throw Failure("写入歌曲标签失败")
++                if (TagLib.getFrontCover(descriptor()) != null) return@use true
++                val jpeg = artwork(context, song.artwork) ?: return@use false
++                val picture = Picture(jpeg, "", "Front Cover", "image/jpeg")
++                TagLib.savePictures(descriptor(), arrayOf(picture)) &&
++                    TagLib.getFrontCover(descriptor())?.data?.contentEquals(jpeg) == true
+             }
+@@ -99,2 +133,3 @@ internal object SongDownloads {
+             publish(context, temp, base, ext, mime, song.tree)
++            return covered
+         } finally {
