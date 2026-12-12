@@ -1,0 +1,50 @@
+name: Sonify Release APK (unsigned)
+on:
+  push:
+    branches: ['ci/debug-apk']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Apply download menu, settings, covers and avatar feedback
+        run: |
+          git apply ci/download-ui.patch
+          git apply ci/download-cover.patch
+          git apply ci/avatar-feedback.patch
+          git apply ci/about.patch
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+      - name: Install Android SDK
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"'
+      - name: Assemble release APK
+        run: gradle :app:assembleRelease --no-daemon --stacktrace --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process '-Dorg.gradle.jvmargs=-Xmx5g -Dfile.encoding=UTF-8'
+      - name: Verify release identity and prepare for offline signing
+        run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/release.txt"
+          grep -F "package: name='com.xtt.sonify'" "$RUNNER_TEMP/release.txt"
+          grep -F "application-label:'Sonify'" "$RUNNER_TEMP/release.txt"
+          if grep -q '^application-debuggable' "$RUNNER_TEMP/release.txt"; then exit 1; fi
+          "$tools/zipalign" -c 4 "$apk"
+          test -s app/build/outputs/mapping/release/mapping.txt
+          sha256sum "$apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sonify-release-unsigned
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 7

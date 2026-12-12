@@ -28,3 +28,13 @@ project(':app') { app ->
         }
     }
 }
+
+// Keep the existing debug ID; only the fork's release gets its own identity.
+project(':app') { app ->
+    app.pluginManager.withPlugin('com.android.application') {
+        def components = app.extensions.getByName('androidComponents')
+        components.onVariants(components.selector().withBuildType('release')) { variant ->
+            variant.applicationId.set('com.xtt.sonify')
+        }
+    }
+}
