@@ -13,12 +13,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Apply download menu, settings, covers and avatar feedback
-        run: |
-          git apply ci/download-ui.patch
-          git apply ci/download-cover.patch
-          git apply ci/avatar-feedback.patch
-          git apply ci/about.patch
+      - name: Prepare verified Sonify 0.2.9 sources
+        run: bash ci/prepare-029.sh
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -36,7 +32,7 @@ jobs:
           apk=app/build/outputs/apk/release/app-release-unsigned.apk
           tools="$ANDROID_HOME/build-tools/36.0.0"
           "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/release.txt"
-          grep -F "package: name='com.xtt.sonify'" "$RUNNER_TEMP/release.txt"
+          grep -F "package: name='com.xtt.sonify' versionCode='18' versionName='0.2.9'" "$RUNNER_TEMP/release.txt"
           grep -F "application-label:'Sonify'" "$RUNNER_TEMP/release.txt"
           if grep -q '^application-debuggable' "$RUNNER_TEMP/release.txt"; then exit 1; fi
           "$tools/zipalign" -c 4 "$apk"
